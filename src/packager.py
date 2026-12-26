@@ -15,6 +15,9 @@ CSV_FIELDS = [
     "score",
     "reward",
     "reward_usd_est",
+    "difficulty",
+    "est_effort",
+    "skills",
     "category",
     "repo",
     "title",
@@ -40,13 +43,14 @@ def _write_full_markdown(path: Path, date_str: str, rows: list[dict[str, Any]]) 
         f"**Verified Open Opportunities:** {len(rows)}  ",
         f"**Generated Automatically:** {datetime.now(timezone.utc).strftime('%Y-%m-%d %H:%M UTC')}",
         "",
-        "| Score | Reward | Category | Repo | Comments | Issue |",
-        "| :--- | :--- | :--- | :--- | :--- | :--- |",
+        "| Score | Reward | Difficulty | Effort | Skills | Repo | Comments | Issue |",
+        "| :--- | :--- | :--- | :--- | :--- | :--- | :--- | :--- |",
     ]
     for r in rows:
         safe_title = r["title"].replace("|", "\\|")
         lines.append(
-            f"| {r['score']} | {r['reward']} | {r['category']} | `{r['repo']}` | "
+            f"| {r['score']} | {r['reward']} | {r.get('difficulty', 'Medium')} | "
+            f"{r.get('est_effort', 'TBD')} | {r.get('skills', '')} | `{r['repo']}` | "
             f"{r['comments']} | [{safe_title}]({r['url']}) |"
         )
     lines.extend(["", "## Action Notes", ""])
@@ -54,7 +58,8 @@ def _write_full_markdown(path: Path, date_str: str, rows: list[dict[str, Any]]) 
         lines.append(f"### [{r['title']}]({r['url']})")
         lines.append(
             f"- **Repo:** `{r['repo']}` | **Reward:** {r['reward']} | "
-            f"**Score:** {r['score']}/100 | **Comments:** {r['comments']}"
+            f"**Score:** {r['score']}/100 | **Difficulty:** {r.get('difficulty', 'Medium')} ({r.get('est_effort', 'TBD')}) | "
+            f"**Skills:** {r.get('skills', '')} | **Comments:** {r['comments']}"
         )
         lines.append(f"- **Summary:** {r['summary']}")
         lines.append("")
@@ -102,7 +107,8 @@ def _write_landing_html(path: Path, date_str: str, rows: list[dict[str, Any]]) -
               <div class="meta">
                 <span class="badge score">Score {r['score']}/100</span>
                 <span class="badge reward">{html.escape(r['reward'])}</span>
-                <span class="badge cat">{html.escape(r['category'])}</span>
+                <span class="badge cat">{html.escape(r.get('difficulty', 'Medium'))} &middot; {html.escape(r.get('est_effort', 'TBD'))}</span>
+                <span class="badge skills">{html.escape(r.get('skills', ''))}</span>
               </div>
               <h3><a href="{html.escape(r['url'])}" target="_blank" rel="noopener">{html.escape(r['title'])}</a></h3>
               <p class="repo">{html.escape(r['repo'])} &middot; {r['comments']} comments &middot; updated {r['updated_days_ago']}d ago</p>
@@ -140,6 +146,7 @@ def _write_landing_html(path: Path, date_str: str, rows: list[dict[str, Any]]) -
     .score {{ color:var(--accent); }}
     .reward {{ color:#fbbf24; }}
     .cat {{ color:#93c5fd; }}
+    .skills {{ color:#d8b4fe; }}
     footer {{ margin-top:36px; color:var(--muted); font-size:0.85rem; }}
   </style>
 </head>
@@ -191,10 +198,18 @@ def package_outputs(rows: list[dict[str, Any]], rejected: dict[str, int]) -> dic
     _write_teaser_markdown(teaser_path, date_str, rows)
     _write_landing_html(html_path, date_str, rows)
 
+    # Also mirror to docs/ for one-click GitHub Pages hosting
+    docs_dir = OUTPUT_DIR.parent / "docs"
+    docs_dir.mkdir(parents=True, exist_ok=True)
+    docs_html_path = docs_dir / "index.html"
+    _write_landing_html(docs_html_path, date_str, rows)
+    (docs_dir / ".nojekyll").write_text("", encoding="utf-8")
+
     return {
         "csv": str(csv_path),
         "json": str(json_path),
         "markdown": str(md_path),
         "teaser": str(teaser_path),
         "landing_html": str(html_path),
+        "pages_html": str(docs_html_path),
     }

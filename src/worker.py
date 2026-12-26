@@ -102,9 +102,64 @@ def _compute_score(reward_val: float, comments: int, updated_days: int, body_len
     return min(100, score)
 
 
-def _deterministic_summary(title: str, category: str, reward: str, comments: int) -> str:
+SKILL_KEYWORDS = {
+    "Python": ["python", "fastapi", "django", "pytest", "pandas", "pip"],
+    "TypeScript": ["typescript", " ts ", ".ts", "tsx", "nextjs", "next.js"],
+    "JavaScript": ["javascript", "node", "nodejs", "npm", "react", "vue"],
+    "Rust": ["rust", "cargo", "crate"],
+    "Go": ["golang", " go ", "goroutine"],
+    "AI / LLM": ["llm", "ai ", "agent", "mcp", "rag", "openai", "gemini", "claude", "prompt"],
+    "Web3 / Crypto": ["solidity", "zk", "zcash", "usdc", "smart contract", "blockchain", "web3"],
+    "Docs / Writing": ["readme", "docs", "documentation", "guide", "translation", "tutorial"],
+    "Security": ["security", "audit", "vulnerability", "xss", "cve"],
+    "SQL / Data": ["sql", "postgres", "sqlite", "csv", "etl", "scraping", "dataset"],
+    "UI / CSS": ["css", "tailwind", "ui ", "frontend", "figma", "layout"],
+}
+
+
+def _extract_skills(text: str, category: str) -> list[str]:
+    low = f" {text.lower()} "
+    found = [skill for skill, keys in SKILL_KEYWORDS.items() if any(k in low for k in keys)]
+    if not found:
+        if category == "Docs / Content":
+            found.append("Docs / Writing")
+        elif category == "Frontend / UI":
+            found.append("UI / CSS")
+        else:
+            found.append("General Dev")
+    return found[:4]
+
+
+def _estimate_difficulty_and_effort(
+    title: str, labels: list[str], reward_val: float, body_len: int
+) -> tuple[str, str]:
+    combined = f"{title} {' '.join(labels)}".lower()
+    if any(k in combined for k in ["good first issue", "docs", "readme", "translation", "typo"]):
+        return "Easy / Quick Win", "1-3 hrs"
+    if reward_val >= 2000 or body_len >= 1200 or any(k in combined for k in ["grant", "architecture", "harness", "security"]):
+        return "Hard / High Scope", "1+ week"
+    if reward_val >= 300 or any(k in combined for k in ["integration", "dashboard", "refactor"]):
+        return "Medium", "1-3 days"
+    if reward_val >= 50:
+        return "Easy-Medium", "0.5-1 day"
+    return "Medium", "0.5-2 days"
+
+
+def _deterministic_summary(
+    title: str,
+    category: str,
+    reward: str,
+    comments: int,
+    difficulty: str,
+    effort: str,
+    skills: list[str],
+) -> str:
     comp = "low competition" if comments <= 3 else f"{comments} comments"
-    return f"{category} bounty ({reward}, {comp}). Review issue spec for: {title[:90]}."
+    skill_str = ", ".join(skills[:2])
+    return (
+        f"{difficulty} ({effort}) · Skills: {skill_str} · {comp}. "
+        f"Start by reading the issue spec & linked repo tests for: {title[:75]}."
+    )
 
 
 def _post_json(url: str, payload: dict[str, Any], headers: dict[str, str]) -> dict[str, Any]:
@@ -177,6 +232,10 @@ def enrich_bounties(raw_items: list[dict[str, Any]]) -> list[dict[str, Any]]:
     for item in raw_items:
         reward_label, reward_val = _extract_reward(item["title"], item["body"])
         category = _estimate_category(item["title"], item["labels"])
+        skills = _extract_skills(f"{item['title']} {' '.join(item['labels'])} {item['body'][:500]}", category)
+        difficulty, est_effort = _estimate_difficulty_and_effort(
+            item["title"], item["labels"], reward_val, len(item["body"])
+        )
         updated_days = _days_since(item.get("updated_at", ""))
         score = _compute_score(
             reward_val=reward_val,
@@ -185,7 +244,9 @@ def enrich_bounties(raw_items: list[dict[str, Any]]) -> list[dict[str, Any]]:
             body_len=len(item["body"]),
         )
 
-        summary = _deterministic_summary(item["title"], category, reward_label, item["comments"])
+        summary = _deterministic_summary(
+            item["title"], category, reward_label, item["comments"], difficulty, est_effort, skills
+        )
         enriched.append(
             {
                 "id": item["id"],
@@ -194,6 +255,9 @@ def enrich_bounties(raw_items: list[dict[str, Any]]) -> list[dict[str, Any]]:
                 "url": item["url"],
                 "state": item["state"],
                 "category": category,
+                "difficulty": difficulty,
+                "est_effort": est_effort,
+                "skills": ", ".join(skills),
                 "reward": reward_label,
                 "reward_usd_est": reward_val,
                 "comments": item["comments"],
