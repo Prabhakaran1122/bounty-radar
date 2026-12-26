@@ -27,7 +27,7 @@ jobs:
           GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
           GROQ_API_KEY: ${{ secrets.GROQ_API_KEY }}
           OPENROUTER_API_KEY: ${{ secrets.OPENROUTER_API_KEY }}
-          PRODUCT_URL: ${{ vars.PRODUCT_URL || 'https://gumroad.com/' }}
+          PRODUCT_URL: ${{ vars.PRODUCT_URL || 'https://caprokaran.gumroad.com/l/bounty-radar' }}
           PRODUCT_PRICE: ${{ vars.PRODUCT_PRICE || '$9' }}
         run: python src/main.py
 

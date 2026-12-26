@@ -27,6 +27,6 @@ GROQ_API_KEY = os.getenv("GROQ_API_KEY", "").strip()
 OPENROUTER_API_KEY = os.getenv("OPENROUTER_API_KEY", "").strip()
 
 # Customize once you create your free Gumroad / Lemon Squeezy listing
-PRODUCT_URL = os.getenv("PRODUCT_URL", "https://gumroad.com/")
+PRODUCT_URL = os.getenv("PRODUCT_URL", "https://caprokaran.gumroad.com/l/bounty-radar")
 PRODUCT_PRICE = os.getenv("PRODUCT_PRICE", "$9")
 PRODUCT_TITLE = os.getenv("PRODUCT_TITLE", "Weekly Verified Open-Source & AI Bounty Pack")
